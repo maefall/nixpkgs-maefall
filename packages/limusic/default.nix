@@ -5,7 +5,10 @@
   fetchurl,
   rustPlatform,
   cargo-tauri,
-  pnpm,
+  pnpm_10 ? null,
+  pnpm_11 ? null,
+  fetchPnpmDeps ? null,
+  pnpmConfigHook ? null,
   nodejs,
   pkg-config,
   jq,
@@ -81,6 +84,12 @@ let
     libxkbcommon
   ];
 
+  # The repo's pinned nixpkgs predates fetchPnpmDeps/pnpmConfigHook, so fall
+  # back to the pnpm 10 API there. Use the current API when available.
+  useNewPnpm = fetchPnpmDeps != null && pnpmConfigHook != null && pnpm_11 != null;
+  pnpmBin = if useNewPnpm then pnpm_11 else pnpm_10;
+  pnpmHook = if useNewPnpm then pnpmConfigHook else pnpm_10.configHook;
+
   runtimeLibs = [
     glib-networking
     openssl
@@ -112,19 +121,29 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-cERfMh18Cfvd1XomtkdPXlpcyDGik2PB8z7LI97LlEc=";
 
-  pnpmDeps = pnpm.fetchDeps {
-    inherit (finalAttrs) pname version src;
-    sourceRoot = "${finalAttrs.src.name}/ui";
-    fetcherVersion = 2;
-    hash = "sha256-xbDiwjPJUF5qQTHEltvaVTGYSKUT9+yvepEM01zLNLk=";
-  };
+  pnpmDeps =
+    if useNewPnpm then
+      fetchPnpmDeps {
+        inherit (finalAttrs) pname version src;
+        pnpm = pnpmBin;
+        sourceRoot = "${finalAttrs.src.name}/ui";
+        fetcherVersion = 4;
+        hash = "sha256-XKDzAnImcg8c2mVpMiZBkw55xPIYbBv+9wTB7TEWWHU=";
+      }
+    else
+      pnpm_10.fetchDeps {
+        inherit (finalAttrs) pname version src;
+        sourceRoot = "${finalAttrs.src.name}/ui";
+        fetcherVersion = 2;
+        hash = "sha256-xbDiwjPJUF5qQTHEltvaVTGYSKUT9+yvepEM01zLNLk=";
+      };
 
   pnpmRoot = "ui";
 
   nativeBuildInputs = [
     cargo-tauri.hook
-    pnpm.configHook
-    pnpm
+    pnpmHook
+    pnpmBin
     nodejs
     pkg-config
     jq
