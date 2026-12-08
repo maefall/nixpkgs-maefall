@@ -52,10 +52,26 @@ in
         "start at login" toggle cannot modify it.
       '';
     };
+
+    spellCheck = {
+      enable = lib.mkEnableOption "Hunspell dictionaries for Flectar Mail spell checking";
+
+      dictionaries = lib.mkOption {
+        type = lib.types.listOf lib.types.package;
+        default = [ pkgs.hunspellDicts.en_US ];
+        example = lib.literalExpression ''
+          with pkgs.hunspellDicts; [ en_US de_DE fr_FR ]
+        '';
+        description = ''
+          Hunspell dictionaries to install. Flectar reads them from
+          `XDG_DATA_DIRS/hunspell`.
+        '';
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ cfg.package ];
+    home.packages = [ cfg.package ] ++ lib.optionals cfg.spellCheck.enable cfg.spellCheck.dictionaries;
 
     xdg.mimeApps = lib.mkIf cfg.defaultEmailClient {
       enable = true;
