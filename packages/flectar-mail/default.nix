@@ -72,6 +72,15 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # Cargo.toml already has strip = "symbols" in [profile.release].
   dontStrip = true;
 
+  # The upstream release profile uses codegen-units = 1 and thin LTO, which
+  # makes rustc compiling the main crate peak well above 15 GB and get killed
+  # on smaller machines. Relax both for the Nix build.
+  env = {
+    CARGO_BUILD_JOBS = "1";
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
+    CARGO_PROFILE_RELEASE_LTO = "false";
+  };
+
   # The cargo setup hook exports AWS_LC_SYS_USE_SYSTEM=1, which makes the
   # vendored aws-lc-sys build script fail. Let it build its vendored sources.
   dontCargoUseSystemLibs = true;

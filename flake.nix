@@ -7,19 +7,40 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, ... }:
+  outputs = { self, nixpkgs, home-manager, rust-overlay, ... }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
     in {
 
       packages = forAllSystems (system:
-        let pkgs = nixpkgs.legacyPackages.${system}; in
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          # flectar-mail needs rustc 1.95, newer than the pinned nixpkgs.
+          # Pin the exact version the upstream Cargo.toml declares.
+          rustPkgs = pkgs.extend rust-overlay.overlays.default;
+          rust = rustPkgs.rust-bin.stable."1.95.0".default;
+          rustPlatform = rustPkgs.makeRustPlatform {
+            cargo = rust;
+            rustc = rust;
+          };
+        in
         pkgs.lib.filesystem.packagesFromDirectoryRecursive {
           callPackage = pkgs.callPackage;
           directory = ./packages;
+        }
+        // {
+          flectar-mail = {
+            default = pkgs.callPackage ./packages/flectar-mail {
+              inherit rustPlatform;
+            };
+          };
         }
       );
 
