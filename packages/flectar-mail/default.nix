@@ -85,6 +85,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # vendored aws-lc-sys build script fail. Let it build its vendored sources.
   dontCargoUseSystemLibs = true;
 
+  # cargo-auditable 0.6.5 panics in rustc_wrapper.rs when it encounters the
+  # `--check-cfg 'cfg(feature, values(...))'` arguments this crate emits, so
+  # skip the auditable wrapper. It only embeds a dependency list for
+  # `cargo audit`; it does not affect the built binary.
+  auditable = false;
+
   doCheck = false;
 
   postInstall = ''
